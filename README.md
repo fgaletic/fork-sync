@@ -37,6 +37,19 @@ Open the **Fork Sync** view in the activity bar. Chats forked from the same pare
 - **No echo.** Fork Sync's own briefing and merge prompts are never forwarded, and a branch with nothing to add replies `[no-update]`, which is dropped too. Repeated rounds settle down instead of feeding on each other.
 - **Long branches are cut in the middle.** The opening prompt (the goal) and the latest turns (the conclusions) are kept.
 
+## How it compares
+
+The Claude desktop app already links a fork to the chat it came from: when a fork finishes a turn, its short report goes back to the parent. Fork Sync covers what that doesn't:
+
+| | Claude desktop app (fork → parent) | Fork Sync |
+|---|---|---|
+| Direction | Fork to its parent only | Every branch with every sibling |
+| What is passed | A short report from the fork's latest turn | Each sibling's new work, cut to fit |
+| Siblings hear from each other | No | Yes |
+| Synthesis (agreements, conflicts, gaps, plan) | No | Yes |
+| Merge into a new chat | No | Yes |
+| VS Code panel and CLI chats | No, desktop app only | Yes |
+
 ## How forks are found
 
 Claude Code keeps each chat in `~/.claude/projects/<project>/<session>.jsonl`.
