@@ -46,6 +46,13 @@ export function workingBranches(family: Family): Branch[] {
   return family.branches.filter(b => b.ownTurns.length > 0);
 }
 
+/** A branch's own work as a readable page (for people, not for Claude). */
+export function branchPage(b: Branch): string {
+  const turns = withoutForkSyncPrompts(b.ownTurns);
+  const body = turns.map(t => `#### ${t.role === 'user' ? 'You' : 'Claude'}\n\n${t.text}`).join('\n\n');
+  return `# ${branchLabel(b)}\n\n*${turns.length} turns since the fork · session \`${b.session.id}\`*\n\n---\n\n${body}`;
+}
+
 export function synthesisPrompt(family: Family, maxCharsPerBranch: number): string {
   const branches = workingBranches(family);
   const digests = branches.map(b => branchDigest(b, maxCharsPerBranch)).join('\n\n---\n\n');
@@ -120,7 +127,7 @@ Reply in under 200 words, with no tool use:
 - Findings of theirs that change your plan or conclusions, and how.
 - Conflicts between their conclusions and yours, with your view of which holds.
 - Work you will now skip because a sibling already did it.
-- Anything you found that a sibling should know (it will be passed on).
+- Anything you found that a sibling should know (it will be passed on with your next update).
 
 If none of their work changes anything for you and you have nothing new for them, reply with exactly ${NO_UPDATE} and nothing else.
 

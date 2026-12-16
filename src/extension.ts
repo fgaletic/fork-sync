@@ -1,7 +1,7 @@
 import * as os from 'os';
 import * as vscode from 'vscode';
 import { resolveClaudePath, runClaude } from './claude';
-import { branchDigest, branchLabel, informPrompt, mergePrompt, SiblingUpdate, synthesisPrompt } from './prompts';
+import { branchLabel, branchPage, informPrompt, mergePrompt, SiblingUpdate, synthesisPrompt } from './prompts';
 import {
   Branch,
   buildFamilies,
@@ -10,6 +10,7 @@ import {
   loadSessions,
   projectDirsFor,
 } from './sessions';
+import { NO_UPDATE } from './sessions';
 import { InformedState, recordInformed, siblingUpdates } from './coordination';
 import { BranchNode, FamiliesProvider, FamilyNode } from './tree';
 
@@ -19,6 +20,7 @@ let output: vscode.OutputChannel;
 
 export function activate(context: vscode.ExtensionContext) {
   output = vscode.window.createOutputChannel('Fork Sync');
+  pagesDir = vscode.Uri.joinPath(context.globalStorageUri, 'pages');
   const cfg = () => vscode.workspace.getConfiguration('forkSync');
   const informed = (): InformedState => context.globalState.get<InformedState>(INFORMED_KEY, {});
   const synthesisCache = new Map<string, string>();
@@ -29,6 +31,12 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(view, output);
 
   let families: Family[] = [];
+  /** Total unseen sibling updates, shown as a badge on the Fork Sync icon. */
+  const updateBadge = () => {
+    const state = informed();
+    const total = families.reduce((n, f) => n + f.branches.reduce((m, b) => m + siblingUpdates(f, b, state).length, 0), 0);
+    view.badge = total ? { value: total, tooltip: `${total} sibling update${total === 1 ? '' : 's'} not yet shared` } : undefined;
+  };
   const refresh = () => {
     const projectsDir = defaultProjectsDir(cfg().get<string>('projectsDir'));
     const scope = cfg().get<'workspace' | 'all'>('scope', 'workspace');
@@ -36,6 +44,7 @@ export function activate(context: vscode.ExtensionContext) {
     const dirs = projectDirsFor(projectsDir, scope === 'all' || ws.length === 0 ? 'all' : ws);
     families = buildFamilies(loadSessions(dirs));
     provider.setFamilies(families);
+    updateBadge();
     view.message = families.length
       ? undefined
       : scope === 'workspace'
@@ -107,28 +116,33 @@ export function activate(context: vscode.ExtensionContext) {
       return !!pick;
     }
 
-    const result = await withCancellableProgress(`Informing "${branchLabel(target)}"…`, signal =>
-      runClaude({
-        claudePath: cfg().get<string>('claudePath', 'claude'),
-        cwd: cwdFor(target),
-        args: claudeArgs(['--resume', target.session.id]),
-        input: prompt,
-        signal,
-      }),
-    );
-    if (result.isError) throw new Error(result.text || 'Inform failed');
+    const reply = await withCancellableProgress(`Informing "${branchLabel(target)}"…`, signal => deliver(target, prompt, signal));
     await markInformed(target, updates);
-    output.appendLine(`\n=== ${new Date().toLocaleString()} · ${branchLabel(target)} replied ===\n${result.text}`);
     if (!opts.quiet) {
       const pick = await vscode.window.showInformationMessage(`"${branchLabel(target)}" was informed.`, 'Show reply');
-      if (pick) output.show(true);
+      if (pick) await openMarkdown(`Reply from ${branchLabel(target)}`, repliesPage(family, [{ branch: target, reply }]));
     }
     return true;
+  }
+
+  /** Appends a briefing to a branch headless and returns its reply. */
+  async function deliver(target: Branch, prompt: string, signal: AbortSignal): Promise<string> {
+    const result = await runClaude({
+      claudePath: cfg().get<string>('claudePath', 'claude'),
+      cwd: cwdFor(target),
+      args: claudeArgs(['--resume', target.session.id]),
+      input: prompt,
+      signal,
+    });
+    if (result.isError) throw new Error(`${branchLabel(target)}: ${result.text || 'inform failed'}`);
+    output.appendLine(`\n=== ${new Date().toLocaleString()} · ${branchLabel(target)} replied ===\n${result.text}`);
+    return result.text;
   }
 
   async function markInformed(target: Branch, updates: SiblingUpdate[]) {
     await context.globalState.update(INFORMED_KEY, recordInformed(informed(), target, updates));
     provider.setFamilies(families);
+    updateBadge();
   }
 
   async function confirmActive(branches: Branch[]): Promise<boolean> {
@@ -169,7 +183,7 @@ export function activate(context: vscode.ExtensionContext) {
     const family = familyOf(n);
     if (!family) return;
     const text = await synthesize(family, true);
-    await openMarkdown(`# Synthesis: ${family.title}\n\n${text}`);
+    await openMarkdown(`Synthesis - ${family.title}`, `# Synthesis: ${family.title}\n\n${text}`);
   });
 
   cmd('forkSync.merge', async (n?: FamilyNode) => {
@@ -202,7 +216,7 @@ export function activate(context: vscode.ExtensionContext) {
       ...(result.sessionId ? ['Resume in terminal'] : []),
       'Show reply',
     );
-    if (pick === 'Show reply') output.show(true);
+    if (pick === 'Show reply') await openMarkdown(`Merged - ${family.title}`, `# Merged chat: ${family.title}\n\n${result.text}`);
     if (pick === 'Resume in terminal' && result.sessionId) openTerminal(result.sessionId, cwdFor(parentBranch), 'merged');
   });
 
@@ -220,26 +234,46 @@ export function activate(context: vscode.ExtensionContext) {
       return;
     }
     if (!(await confirmActive(family.branches))) return;
-    // Every briefing is built from the same snapshot, so one branch's reply does not leak into this round.
-    let done = 0;
-    for (const b of family.branches) if (await inform(family, b, { quiet: true })) done++;
-    refresh();
-    const pick = await vscode.window.showInformationMessage(
-      done ? `Informed ${done} branch${done === 1 ? '' : 'es'}. Their replies are in the Fork Sync output.` : 'Every branch was already up to date.',
-      ...(done ? ['Show replies'] : []),
+    // Every briefing is built from the same snapshot, so one branch's reply does not leak into this
+    // round, and the branches are briefed in parallel.
+    const state = informed();
+    const jobs = family.branches
+      .map(branch => ({ branch, updates: siblingUpdates(family, branch, state) }))
+      .filter(j => j.updates.length);
+    if (!jobs.length) return vscode.window.showInformationMessage('Every branch has already seen everything its siblings did.');
+    const settled = await withCancellableProgress(`Informing ${jobs.length} branches…`, signal =>
+      Promise.allSettled(
+        jobs.map(j =>
+          deliver(j.branch, informPrompt(j.branch, family, j.updates, cfg().get<number>('briefingCharsPerSibling', 5000)), signal),
+        ),
+      ),
     );
-    if (pick) output.show(true);
+    const replies: { branch: Branch; reply: string }[] = [];
+    const failures: string[] = [];
+    for (let i = 0; i < jobs.length; i++) {
+      const r = settled[i];
+      if (r.status === 'fulfilled') {
+        await markInformed(jobs[i].branch, jobs[i].updates);
+        replies.push({ branch: jobs[i].branch, reply: r.value });
+      } else failures.push(String(r.reason?.message ?? r.reason));
+    }
+    refresh();
+    if (failures.length) vscode.window.showErrorMessage(`Fork Sync: ${failures.join(' · ')}`);
+    if (replies.length) await openMarkdown(`Replies - ${family.title}`, repliesPage(family, replies));
   });
 
   cmd('forkSync.previewBriefing', async (n?: BranchNode) => {
     if (!n) return;
     const updates = siblingUpdates(n.family, n.branch, informed());
     if (!updates.length) return vscode.window.showInformationMessage('Nothing new from the siblings.');
-    await openMarkdown(informPrompt(n.branch, n.family, updates, cfg().get<number>('briefingCharsPerSibling', 5000)));
+    await openMarkdown(
+      `Briefing for ${branchLabel(n.branch)}`,
+      informPrompt(n.branch, n.family, updates, cfg().get<number>('briefingCharsPerSibling', 5000)),
+    );
   });
 
   cmd('forkSync.showDigest', async (n?: BranchNode) => {
-    if (n) await openMarkdown(branchDigest(n.branch, 200_000));
+    if (n) await openMarkdown(branchLabel(n.branch), branchPage(n.branch));
   });
 
   cmd('forkSync.openBranch', (n?: BranchNode) => {
@@ -262,13 +296,38 @@ export function activate(context: vscode.ExtensionContext) {
   refresh();
 }
 
+/** What each informed branch said back, as a readable page. */
+function repliesPage(family: Family, replies: { branch: Branch; reply: string }[]): string {
+  const sections = replies.map(
+    r =>
+      `## ${branchLabel(r.branch)}\n\n${r.reply.trim().startsWith(NO_UPDATE) ? '*Nothing in its siblings\' work changed anything for this branch.*' : r.reply}`,
+  );
+  return `# What each branch took from its siblings\n\n*${family.title}*\n\n${sections.join('\n\n---\n\n')}`;
+}
+
 function signature(f: Family): string {
   return f.branches.map(b => `${b.session.id}:${b.session.mtimeMs}`).join('|');
 }
 
-async function openMarkdown(content: string) {
-  const doc = await vscode.workspace.openTextDocument({ language: 'markdown', content });
-  await vscode.window.showTextDocument(doc, { preview: false });
+/**
+ * Reports, digests and briefings open as rendered Markdown previews: nothing to save, nothing
+ * "unsaved" on close. They are written to the extension's own storage, because the preview only
+ * gets the editor's styles for files on disk.
+ */
+let pagesDir: vscode.Uri | undefined;
+
+async function openMarkdown(name: string, content: string) {
+  const safe = name.replace(/[\\/:*?"<>|#%]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Fork Sync';
+  if (!pagesDir) throw new Error('Fork Sync is not activated yet');
+  const uri = vscode.Uri.joinPath(pagesDir, `${safe}.md`);
+  await vscode.workspace.fs.createDirectory(pagesDir);
+  await vscode.workspace.fs.writeFile(uri, Buffer.from(content, 'utf8'));
+  try {
+    await vscode.commands.executeCommand('markdown.showPreview', uri);
+  } catch {
+    // The built-in Markdown extension is disabled: show the source instead.
+    await vscode.window.showTextDocument(uri, { preview: false });
+  }
 }
 
 function withCancellableProgress<T>(title: string, fn: (signal: AbortSignal) => Promise<T>): Thenable<T> {

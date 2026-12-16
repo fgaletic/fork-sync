@@ -27,16 +27,24 @@ export class BranchNode extends vscode.TreeItem {
     super(shortTitle(branchLabel(branch)), vscode.TreeItemCollapsibleState.None);
     this.id = `branch:${family.parentId}:${branch.session.id}`;
     this.contextValue = 'branch';
+    // Orange: siblings found things this branch hasn't heard. Green: being written to right now.
     this.iconPath = new vscode.ThemeIcon(
       branch.isParent ? 'arrow-up' : 'git-branch',
-      active ? new vscode.ThemeColor('charts.green') : undefined,
+      active ? new vscode.ThemeColor('charts.green') : pending ? new vscode.ThemeColor('charts.orange') : undefined,
     );
-    const bits = [`${branch.ownTurns.length} turns`, ago(branch.session.mtimeMs)];
-    if (pending) bits.push(`${pending} sibling update${pending === 1 ? '' : 's'} unseen`);
+    // The unseen count comes first: a narrow sidebar cuts the description from the right.
+    const bits = [pending ? `${pending} new from siblings` : 'up to date', `${branch.ownTurns.length} turns`, ago(branch.session.mtimeMs)];
     if (active) bits.push('active');
     this.description = bits.join(' · ');
     this.tooltip = new vscode.MarkdownString(
-      `**${branch.session.title}**\n\nSession \`${branch.session.id}\`\n\n${branch.session.cwd ?? ''}`,
+      [
+        `**${branchLabel(branch)}**`,
+        `${branch.ownTurns.length} turns of its own since the fork · last active ${ago(branch.session.mtimeMs)}`,
+        pending
+          ? `${pending} sibling${pending === 1 ? ' has' : 's have'} new work this branch hasn't seen. Inform it to share.`
+          : 'Has seen everything its siblings did.',
+        `Session \`${branch.session.id}\``,
+      ].join('\n\n'),
     );
     this.command = { command: 'forkSync.showDigest', title: 'Show digest', arguments: [this] };
   }

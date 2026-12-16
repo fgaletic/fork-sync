@@ -122,7 +122,8 @@
       {
         "command": "forkSync.resetInformed",
         "title": "Forget what branches were told",
-        "category": "Fork Sync"
+        "category": "Fork Sync",
+        "icon": "$(clear-all)"
       }
     ],
     "menus": {
@@ -136,6 +137,11 @@
           "command": "forkSync.refresh",
           "when": "view == forkSync.families",
           "group": "navigation@2"
+        },
+        {
+          "command": "forkSync.resetInformed",
+          "when": "view == forkSync.families",
+          "group": "2_state@1"
         }
       ],
       "view/item/context": [

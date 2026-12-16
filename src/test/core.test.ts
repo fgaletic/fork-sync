@@ -142,6 +142,25 @@ test('inform: deltas only, and Fork Sync prompts and no-update replies are never
   assert.ok(!synthesisPrompt(f, 10000).includes('[Fork Sync'), 'synthesis skips Fork Sync prompts');
 });
 
+test('inform: a reply to a briefing is not news by itself, but travels with the next real turn', () => {
+  const p = session('p-rep', [P1, P2], 70);
+  const aOwn = [user('ua6', 'Storage?'), claude('aa6', 'JSON')];
+  const a = session('a-rep', [P1, P2, ...aOwn], 71);
+  const b = session('b-rep', [P1, P2, user('ub6', 'Commands?'), claude('ab6', 'add/list')], 72);
+  let f = only(buildFamilies([p, a, b]), 'p-rep');
+  const target = () => f.branches.find(x => x.session.id === 'b-rep')!;
+  const state = recordInformed({}, target(), siblingUpdates(f, target(), {}));
+
+  const briefed = [...aOwn, user('br6', '[Fork Sync · briefing from sibling branches] ...'), claude('re6', 'Noted: commands need stable IDs.')];
+  f = only(buildFamilies([p, session('a-rep', [P1, P2, ...briefed], 71), b]), 'p-rep');
+  assert.deepEqual(siblingUpdates(f, target(), state), [], 'a reply alone is not news');
+
+  const worked = [...briefed, user('ua7', 'Add IDs'), claude('aa7', 'next_id counter')];
+  f = only(buildFamilies([p, session('a-rep', [P1, P2, ...worked], 71), b]), 'p-rep');
+  const ups = siblingUpdates(f, target(), state);
+  assert.deepEqual(ups[0].turns.map(t => t.uuid), ['re6', 'ua7', 'aa7']);
+});
+
 test('long branches keep the opening prompt and the latest turns', () => {
   const turns = Array.from({ length: 40 }, (_, i) => ({
     uuid: `t${i}`,
