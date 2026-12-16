@@ -1,0 +1,304 @@
+{
+  "name": "fork-sync",
+  "displayName": "Fork Sync: reconcile forked AI chats",
+  "description": "Unofficial. Finds Claude Code chats forked from the same parent, then synthesizes them, merges them, or briefs each branch on what its siblings found. Not affiliated with Anthropic.",
+  "version": "0.1.0",
+  "publisher": "fgaletic",
+  "author": {
+    "name": "Filip Galetic"
+  },
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fgaletic/fork-sync.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fgaletic/fork-sync/issues"
+  },
+  "homepage": "https://github.com/fgaletic/fork-sync#readme",
+  "galleryBanner": {
+    "color": "#1f1b2e",
+    "theme": "dark"
+  },
+  "keywords": [
+    "claude",
+    "claude code",
+    "fork",
+    "branch",
+    "merge",
+    "multi-agent",
+    "agents",
+    "coordination",
+    "chat",
+    "llm"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "forkSync",
+          "title": "Fork Sync",
+          "icon": "media/fork-sync.svg"
+        }
+      ]
+    },
+    "views": {
+      "forkSync": [
+        {
+          "id": "forkSync.families",
+          "name": "Forked chats",
+          "icon": "$(git-merge)"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "forkSync.refresh",
+        "title": "Refresh",
+        "icon": "$(refresh)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.toggleScope",
+        "title": "Toggle workspace / all projects",
+        "icon": "$(filter)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.synthesize",
+        "title": "Synthesize branches",
+        "icon": "$(sparkle)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.merge",
+        "title": "Merge branches into a new chat",
+        "icon": "$(git-merge)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.informAll",
+        "title": "Inform every branch about its siblings",
+        "icon": "$(broadcast)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.informBranch",
+        "title": "Inform this branch about its siblings",
+        "icon": "$(mail)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.previewBriefing",
+        "title": "Preview briefing for this branch",
+        "icon": "$(eye)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.showDigest",
+        "title": "Show branch digest",
+        "icon": "$(list-flat)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.openBranch",
+        "title": "Resume this chat in a terminal",
+        "icon": "$(terminal)",
+        "category": "Fork Sync"
+      },
+      {
+        "command": "forkSync.resetInformed",
+        "title": "Forget what branches were told",
+        "category": "Fork Sync"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "forkSync.toggleScope",
+          "when": "view == forkSync.families",
+          "group": "navigation@1"
+        },
+        {
+          "command": "forkSync.refresh",
+          "when": "view == forkSync.families",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "forkSync.synthesize",
+          "when": "view == forkSync.families && viewItem == family",
+          "group": "inline@1"
+        },
+        {
+          "command": "forkSync.informAll",
+          "when": "view == forkSync.families && viewItem == family",
+          "group": "inline@2"
+        },
+        {
+          "command": "forkSync.merge",
+          "when": "view == forkSync.families && viewItem == family",
+          "group": "inline@3"
+        },
+        {
+          "command": "forkSync.synthesize",
+          "when": "view == forkSync.families && viewItem == family",
+          "group": "1@1"
+        },
+        {
+          "command": "forkSync.informAll",
+          "when": "view == forkSync.families && viewItem == family",
+          "group": "1@2"
+        },
+        {
+          "command": "forkSync.merge",
+          "when": "view == forkSync.families && viewItem == family",
+          "group": "1@3"
+        },
+        {
+          "command": "forkSync.informBranch",
+          "when": "view == forkSync.families && viewItem == branch",
+          "group": "inline@1"
+        },
+        {
+          "command": "forkSync.openBranch",
+          "when": "view == forkSync.families && viewItem == branch",
+          "group": "inline@2"
+        },
+        {
+          "command": "forkSync.informBranch",
+          "when": "view == forkSync.families && viewItem == branch",
+          "group": "1@1"
+        },
+        {
+          "command": "forkSync.previewBriefing",
+          "when": "view == forkSync.families && viewItem == branch",
+          "group": "1@2"
+        },
+        {
+          "command": "forkSync.showDigest",
+          "when": "view == forkSync.families && viewItem == branch",
+          "group": "1@3"
+        },
+        {
+          "command": "forkSync.openBranch",
+          "when": "view == forkSync.families && viewItem == branch",
+          "group": "1@4"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "forkSync.synthesize",
+          "when": "false"
+        },
+        {
+          "command": "forkSync.merge",
+          "when": "false"
+        },
+        {
+          "command": "forkSync.informAll",
+          "when": "false"
+        },
+        {
+          "command": "forkSync.informBranch",
+          "when": "false"
+        },
+        {
+          "command": "forkSync.previewBriefing",
+          "when": "false"
+        },
+        {
+          "command": "forkSync.showDigest",
+          "when": "false"
+        },
+        {
+          "command": "forkSync.openBranch",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Fork Sync",
+      "properties": {
+        "forkSync.claudePath": {
+          "type": "string",
+          "default": "claude",
+          "description": "Path to the Claude Code CLI."
+        },
+        "forkSync.projectsDir": {
+          "type": "string",
+          "default": "",
+          "description": "Override the Claude Code projects folder. Empty means $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects."
+        },
+        "forkSync.scope": {
+          "type": "string",
+          "enum": [
+            "workspace",
+            "all"
+          ],
+          "default": "workspace",
+          "description": "Show forks from the open workspace folders only, or from every project."
+        },
+        "forkSync.model": {
+          "type": "string",
+          "default": "",
+          "description": "Model passed to `claude --model` for synthesis. Empty uses the CLI default."
+        },
+        "forkSync.informDelivery": {
+          "type": "string",
+          "enum": [
+            "headless",
+            "clipboard"
+          ],
+          "enumDescriptions": [
+            "Append the briefing to the branch with `claude -p --resume <id>` and record its reply.",
+            "Copy the briefing so you can paste it into a chat that is open in a panel."
+          ],
+          "default": "headless"
+        },
+        "forkSync.digestCharsPerBranch": {
+          "type": "number",
+          "default": 12000,
+          "description": "How much of each branch's own conversation goes into a synthesis or merge."
+        },
+        "forkSync.briefingCharsPerSibling": {
+          "type": "number",
+          "default": 5000,
+          "description": "How much of each sibling's new work goes into an inform briefing."
+        },
+        "forkSync.activeWindowSeconds": {
+          "type": "number",
+          "default": 90,
+          "description": "A branch written to this recently counts as active; headless inform asks before touching it."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "tsc -p . && node --test \"out/test/*.test.js\"",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.4.0",
+    "@vscode/vsce": "^3.2.0",
+    "ovsx": "^0.10.0"
+  }
+}

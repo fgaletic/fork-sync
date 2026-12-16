@@ -1,0 +1,37 @@
+name: Release
+
+# Push a tag like v0.1.0 to publish. Needs repository secrets VSCE_PAT (VS Code Marketplace)
+# and OVSX_PAT (Open VSX). The tag must match the version in package.json.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check the tag matches package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npx vsce package --no-dependencies --out fork-sync.vsix
+      - name: Publish to the VS Code Marketplace
+        run: npx vsce publish --packagePath fork-sync.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - name: Publish to Open VSX
+        run: npx ovsx publish fork-sync.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      - name: Attach the package to a GitHub release
+        run: gh release create "$GITHUB_REF_NAME" fork-sync.vsix --title "$GITHUB_REF_NAME" --notes-file CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
