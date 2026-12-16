@@ -81,4 +81,6 @@ Contributions are welcome, especially transcripts (with the content stripped) th
 
 ## License
 
-MIT
+Copyright (C) 2026 Filip Galetic
+
+Fork Sync is licensed under the [GNU Affero General Public License v3.0](LICENSE) or later. You may use, change and share it. If you distribute it, or offer a modified version to others as a service, you must release your source code under the same license.

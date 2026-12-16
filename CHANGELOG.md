@@ -11,3 +11,4 @@ First release.
 - **Inform**: briefs a branch on its siblings' new work. Only what it hasn't seen is sent, and Fork Sync's own prompts and "no update" replies are never forwarded, so repeated rounds don't feed on themselves.
 - Workspace view includes chats the Claude app ran in that folder's worktrees.
 - Uses the `claude` CLI on PATH, or the one bundled with the Claude Code VS Code extension.
+- Licensed under AGPL-3.0-or-later.
