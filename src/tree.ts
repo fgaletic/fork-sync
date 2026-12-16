@@ -33,7 +33,7 @@ export class BranchNode extends vscode.TreeItem {
       active ? new vscode.ThemeColor('charts.green') : pending ? new vscode.ThemeColor('charts.orange') : undefined,
     );
     // The unseen count comes first: a narrow sidebar cuts the description from the right.
-    const bits = [pending ? `${pending} new from siblings` : 'up to date', `${branch.ownTurns.length} turns`, ago(branch.session.mtimeMs)];
+    const bits = [pending ? `${pending} new` : 'up to date', `${branch.ownTurns.length} turns`, ago(branch.session.mtimeMs)];
     if (active) bits.push('active');
     this.description = bits.join(' · ');
     this.tooltip = new vscode.MarkdownString(

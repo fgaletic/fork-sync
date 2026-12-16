@@ -8,3 +8,5 @@ out/test/**
 *.vsix
 node_modules/**
 .gitignore
+media/demo.gif
+media/screenshots/**

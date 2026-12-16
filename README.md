@@ -4,7 +4,9 @@
 
 > Unofficial and not affiliated with Anthropic. Works with [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
-<!-- Demo GIF: the Fork Sync view, "Inform all", a branch's reply in the output panel. -->
+![Fork Sync: inform three forked chats, synthesize them, then merge them into one](media/demo.gif)
+
+*A one-minute demo: three forks of a database-choice chat. Inform all, Synthesize, then Merge.*
 
 Forking a chat is the cheapest way to explore several approaches at once: one branch tries the storage layer, another the API, a third the tests. The hard part comes afterwards. Each branch knows only its own work, the findings sit in separate transcripts, and pasting summaries between them by hand throws away the detail that made forking worthwhile.
 
@@ -19,8 +21,14 @@ Open the **Fork Sync** view in the activity bar. Chats forked from the same pare
 | A family | **Synthesize** | A Markdown report: what each branch found and on what evidence, where branches agree, where they conflict and which side is better supported, duplicated work, gaps, and one unified plan. Nothing is saved as a chat. |
 | A family | **Merge** | A new chat forked from the parent, given the synthesis and each branch's own transcript excerpt. It reports the merged state and how it resolved the conflicts. The branches are left as they are. |
 | A family | **Inform all** | Briefs every branch on its siblings' new work. |
-| A branch | **Inform** | Adds one briefing turn to that chat. The branch replies with what changes its plan, what conflicts, what it can now skip, and what its siblings should know. The reply goes to the *Fork Sync* output panel. |
+| A branch | **Inform** | Adds one briefing turn to that chat. The branch replies with what changes its plan, what conflicts, what it can now skip, and what its siblings should know. The replies open as a page, and the full exchange is in the *Fork Sync* output panel. |
 | A branch | Preview briefing · Show digest · Resume in terminal | Check what would be sent, read the branch's own work, or reopen the chat. |
+
+### Screenshots
+
+| What each branch took from its siblings | The synthesis report | The merged chat |
+|---|---|---|
+| ![Replies to Inform all](media/screenshots/replies.png) | ![Synthesis with agreements and conflicts](media/screenshots/synthesis.png) | ![The merged chat in the panel](media/screenshots/merged.png) |
 
 ### How each branch keeps its depth
 
