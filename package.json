@@ -3,7 +3,7 @@
   "displayName": "Fork Sync: reconcile forked AI chats",
   "description": "Unofficial. Finds Claude Code chats forked from the same parent, then synthesizes them, merges them, or briefs each branch on what its siblings found. Not affiliated with Anthropic.",
   "version": "0.1.0",
-  "publisher": "fgaletic",
+  "publisher": "Allioli",
   "author": {
     "name": "Filip Galetic"
   },
